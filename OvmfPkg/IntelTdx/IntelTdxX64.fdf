@@ -257,6 +257,8 @@ INF  OvmfPkg/EmuVariableFvbRuntimeDxe/Fvb.inf
 INF  MdeModulePkg/Universal/FaultTolerantWriteDxe/FaultTolerantWriteDxe.inf
 INF  MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
 
+INF  SecurityPkg/CryptoIndicatorTable/CryptoIndicatorTableDxe.inf
+
 #
 # EFI_CC_MEASUREMENT_PROTOCOL
 #
