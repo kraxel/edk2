@@ -69,6 +69,8 @@
   Pem/CryptPem.c
   Bn/CryptBn.c
 
+  Info/CryptInfo.c
+
   SysCall/CrtWrapper.c
   SysCall/TimerWrapper.c
   SysCall/BaseMemAllocation.c
@@ -106,6 +108,11 @@
 
 [Protocols]
   gEfiMpServiceProtocolGuid
+
+[Guids]
+  gCryptoOpCmsVerifyGuid
+  gCryptoOpCmsContentDigestGuid
+  gCryptoOpAuthenticodeVerifyGuid
 
 #
 # Remove these [BuildOptions] after this library is cleaned up
