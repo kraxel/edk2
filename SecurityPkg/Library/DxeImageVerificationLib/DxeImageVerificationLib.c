@@ -20,6 +20,12 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 #include "DxeImageVerificationLib.h"
 
+#include <Library/BaseCryptLib.h>
+#include <Library/CryptoIndicatorRegistrationLib.h>
+#include <Library/EcitEncodingLib.h>
+#include <Guid/CryptoIndicatorTable.h>
+#include <Guid/CryptoOpId.h>
+
 //
 // Caution: This is used by a function which may receive untrusted input.
 // These global variables hold PE/COFF image data, and they should be validated before use.
@@ -70,6 +76,147 @@ HASH_TABLE  mHash[] = {
 };
 
 EFI_STRING  mHashTypeStr;
+
+//
+// Crypto operations used to verify image signatures and hashes.
+//
+STATIC CONST EFI_GUID  *mImageVerificationOps[] = {
+  &gCryptoOpAuthenticodeVerifyGuid,
+  &gCryptoOpAuthenticodeHashGuid
+};
+
+/**
+  Build and report the image-verification crypto-operation capability payload.
+**/
+STATIC
+VOID
+ReportImageVerificationCapabilities (
+  VOID
+  )
+{
+  EFI_STATUS                Status;
+  UINTN                     Index;
+  BASE_CRYPT_OP_CAPABILITY  *OpCapabilities[ARRAY_SIZE (mImageVerificationOps)]    = { 0 };
+  UINTN                     OpCapabilityCounts[ARRAY_SIZE (mImageVerificationOps)] = { 0 };
+  UINTN                     TotalCapabilityCount;
+  BASE_CRYPT_OP_CAPABILITY  *Capabilities;
+  UINTN                     CapabilityOffset;
+  VOID                      *Payload;
+  UINTN                     PayloadSize;
+
+  TotalCapabilityCount = 0;
+  Capabilities         = NULL;
+  Payload              = NULL;
+  for (Index = 0; Index < ARRAY_SIZE (mImageVerificationOps); Index++) {
+    Status = GetCryptoOpCapability (
+               mImageVerificationOps[Index],
+               &OpCapabilities[Index],
+               &OpCapabilityCounts[Index]
+               );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((
+        DEBUG_WARN,
+        "DxeImageVerificationLib: ECIT op %g unavailable (%r)\n",
+        mImageVerificationOps[Index],
+        Status
+        ));
+      continue;
+    }
+
+    if (TotalCapabilityCount > (MAX_UINTN - OpCapabilityCounts[Index])) {
+      Status = EFI_OUT_OF_RESOURCES;
+      goto Cleanup;
+    }
+
+    TotalCapabilityCount += OpCapabilityCounts[Index];
+  }
+
+  if (TotalCapabilityCount != 0) {
+    if (TotalCapabilityCount > (MAX_UINTN / sizeof (*Capabilities))) {
+      Status = EFI_OUT_OF_RESOURCES;
+      goto Cleanup;
+    }
+
+    Capabilities = AllocatePool (TotalCapabilityCount * sizeof (*Capabilities));
+    if (Capabilities == NULL) {
+      Status = EFI_OUT_OF_RESOURCES;
+      goto Cleanup;
+    }
+
+    CapabilityOffset = 0;
+    for (Index = 0; Index < ARRAY_SIZE (mImageVerificationOps); Index++) {
+      if (OpCapabilityCounts[Index] == 0) {
+        continue;
+      }
+
+      CopyMem (
+        &Capabilities[CapabilityOffset],
+        OpCapabilities[Index],
+        OpCapabilityCounts[Index] * sizeof (*Capabilities)
+        );
+      CapabilityOffset += OpCapabilityCounts[Index];
+    }
+  }
+
+  Status = EcitEncodeOidSet (
+             Capabilities,
+             TotalCapabilityCount,
+             &Payload,
+             &PayloadSize
+             );
+  if (!EFI_ERROR (Status)) {
+    Status = EcitRegisterCryptoCapability (
+               &gEfiEcitFeatureSbImageVerificationGuid,
+               Payload,
+               PayloadSize
+               );
+  }
+
+Cleanup:
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "DxeImageVerificationLib: failed to report ECIT capability - %r\n", Status));
+  }
+
+  if (Payload != NULL) {
+    FreePool (Payload);
+  }
+
+  if (Capabilities != NULL) {
+    FreePool (Capabilities);
+  }
+
+  for (Index = 0; Index < ARRAY_SIZE (mImageVerificationOps); Index++) {
+    if (OpCapabilities[Index] != NULL) {
+      FreePool (OpCapabilities[Index]);
+    }
+  }
+}
+
+//
+// Signature types accepted from the authorized signature database.
+//
+STATIC CONST EFI_GUID  mSecureBootImageAuthorizationTypes[] = {
+  EFI_CERT_X509_GUID,
+  EFI_CERT_SHA256_GUID,
+  EFI_CERT_SHA384_GUID,
+  EFI_CERT_SHA512_GUID
+};
+
+//
+// Signature types evaluated in the forbidden signature database.
+//
+STATIC CONST EFI_GUID  mSecureBootImageRevocationTypes[] = {
+  EFI_CERT_X509_GUID,
+  EFI_CERT_X509_SHA256_GUID,
+  EFI_CERT_X509_SHA384_GUID,
+  EFI_CERT_X509_SHA512_GUID,
+ #ifndef DISABLE_SHA1_DEPRECATED_INTERFACES
+  EFI_CERT_SHA1_GUID,
+ #endif
+  EFI_CERT_SHA256_GUID,
+  EFI_CERT_SHA384_GUID,
+  EFI_CERT_SHA512_GUID
+};
 
 /**
   SecureBoot Hook for processing image verification.
@@ -2113,12 +2260,17 @@ OnReadyToBoot (
 }
 
 /**
-  Register security measurement handler.
+  Initialize image verification and report its ECIT capabilities.
+
+  Create the event that publishes the image execution table, report the image
+  verification, Secure Boot image authorization, and image revocation
+  capabilities, and register the image security handler.
 
   @param  ImageHandle   ImageHandle of the loaded driver.
   @param  SystemTable   Pointer to the EFI System Table.
 
-  @retval EFI_SUCCESS   The handlers were registered successfully.
+  @retval EFI_SUCCESS  The image security handler was registered.
+  @retval Others       The image security handler could not be registered.
 **/
 EFI_STATUS
 EFIAPI
@@ -2137,6 +2289,23 @@ DxeImageVerificationLibConstructor (
     OnReadyToBoot,
     NULL,
     &Event
+    );
+
+  //
+  // Report image-verification capabilities.
+  //
+  ReportImageVerificationCapabilities ();
+
+  EcitRegisterCryptoCapability (
+    &gEfiEcitFeatureSbImageAuthorizationGuid,
+    mSecureBootImageAuthorizationTypes,
+    sizeof (mSecureBootImageAuthorizationTypes)
+    );
+
+  EcitRegisterCryptoCapability (
+    &gEfiEcitFeatureSbImageRevocationGuid,
+    mSecureBootImageRevocationTypes,
+    sizeof (mSecureBootImageRevocationTypes)
     );
 
   return RegisterSecurity2Handler (

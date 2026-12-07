@@ -53,6 +53,8 @@
   SecurityManagementLib
   PeCoffLib
   TpmMeasurementLib
+  CryptoIndicatorRegistrationLib
+  EcitEncodingLib
 
 [Protocols]
   gEfiFirmwareVolume2ProtocolGuid       ## SOMETIMES_CONSUMES
@@ -88,6 +90,15 @@
   gEfiCertX509Sha384Guid                ## SOMETIMES_CONSUMES    ## GUID     # Unique ID for the type of the signature.
   gEfiCertX509Sha512Guid                ## SOMETIMES_CONSUMES    ## GUID     # Unique ID for the type of the signature.
   gEfiCertPkcs7Guid                     ## SOMETIMES_CONSUMES    ## GUID     # Unique ID for the type of the certificate.
+
+  gEfiEcitFeatureSbImageVerificationGuid
+  gEfiEcitFeatureSbImageAuthorizationGuid
+  gEfiEcitFeatureSbImageRevocationGuid
+  gEfiEcitFeatureSbImageVerificationGuid
+  gEfiEcitFeatureSbImageAuthorizationGuid
+  gEfiEcitFeatureSbImageRevocationGuid
+  gCryptoOpAuthenticodeVerifyGuid
+  gCryptoOpAuthenticodeHashGuid
 
 [Pcd]
   gEfiSecurityPkgTokenSpaceGuid.PcdOptionRomImageVerificationPolicy          ## SOMETIMES_CONSUMES
