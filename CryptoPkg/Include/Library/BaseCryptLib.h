@@ -5854,3 +5854,44 @@ SlhDsaGetPublicKeyFromX509 (
   IN   UINTN        CertSize,
   OUT  VOID         **SlhDsaContext
   );
+
+/**
+  Describes one algorithm supported by a cryptographic operation.
+
+  AlgorithmOid points into the same allocation as the capability array.
+  AlgorithmOidSize includes the trailing NUL.
+**/
+typedef struct {
+  CONST CHAR8    *AlgorithmOid;
+  UINTN          AlgorithmOidSize;
+} BASE_CRYPT_OP_CAPABILITY;
+
+/**
+  Returns the algorithms supported for a crypto operation.
+
+  On success, Capabilities points to a newly allocated unordered array of
+  CapabilityCount elements. The caller must release the allocation with
+  FreePool(). The AlgorithmOid strings are part of the same allocation and
+  must not be freed separately.
+
+  If the operation supports no algorithms, the function returns EFI_SUCCESS
+  with Capabilities set to NULL and CapabilityCount set to zero.
+
+  On error, Capabilities is set to NULL and CapabilityCount is set to zero.
+
+  @param[in]  OpIdGuid        GUID identifying the crypto operation.
+  @param[out] Capabilities    Allocated array of supported algorithms.
+  @param[out] CapabilityCount Number of elements in Capabilities.
+
+  @retval EFI_SUCCESS            The capability array was returned.
+  @retval EFI_NOT_FOUND          OpIdGuid is unknown to this binary.
+  @retval EFI_OUT_OF_RESOURCES   The capability array could not be allocated.
+  @retval EFI_INVALID_PARAMETER  An argument is NULL.
+**/
+EFI_STATUS
+EFIAPI
+GetCryptoOpCapability (
+  IN  CONST EFI_GUID            *OpIdGuid,
+  OUT BASE_CRYPT_OP_CAPABILITY  **Capabilities,
+  OUT UINTN                     *CapabilityCount
+  );
