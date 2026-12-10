@@ -371,6 +371,7 @@ INF  MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
 
 INF  OvmfPkg/WsmtDxe/WsmtDxe.inf
 INF  SecurityPkg/CryptoIndicatorTable/CryptoIndicatorTableDxe.inf
+INF  SecurityPkg/CryptoIndicatorTable/CryptoIndicatorBridgeDxe.inf
 
 #
 # EFI_CC_MEASUREMENT_PROTOCOL
