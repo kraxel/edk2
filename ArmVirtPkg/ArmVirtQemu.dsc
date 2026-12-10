@@ -452,6 +452,7 @@
     <LibraryClasses>
       NULL|OvmfPkg/Fdt/FdtPciPcdProducerLib/FdtPciPcdProducerLib.inf
   }
+  SecurityPkg/CryptoIndicatorTable/CryptoIndicatorTableDxe.inf
 
   #
   # Realm Aperture Management
