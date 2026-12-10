@@ -20,14 +20,22 @@
 // Dispatch GetCryptoOpCapability() requests to operation-specific handlers.
 //
 
+#define WITH_PQC 0
+
 STATIC CHAR8  mRsaSha256[] = "1.2.840.113549.1.1.11";
 STATIC CHAR8  mRsaSha384[] = "1.2.840.113549.1.1.12";
 STATIC CHAR8  mRsaSha512[] = "1.2.840.113549.1.1.13";
+#if WITH_PQC
+STATIC CHAR8  mMlDsa87[] = "2.16.840.1.101.3.4.3.19";
+#endif
 
 STATIC BASE_CRYPT_OP_CAPABILITY  mVerifyCaps[] = {
   { mRsaSha256, sizeof (mRsaSha256) },
   { mRsaSha384, sizeof (mRsaSha384) },
   { mRsaSha512, sizeof (mRsaSha512) },
+#if WITH_PQC
+  { mMlDsa87, sizeof (mMlDsa87) },
+#endif
 };
 
 STATIC CHAR8  mSha256[] = "2.16.840.1.101.3.4.2.1";
